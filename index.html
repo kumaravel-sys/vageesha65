@@ -1,0 +1,985 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Stock Trainer — Full App</title>
+<link rel="icon" href="data:,"/>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#fff; --text:#111; --muted:#475569; --primary:#0f1724;
+  }
+  [data-theme="dark"]{ --bg:#0b1220; --card:#071126; --text:#e6eef8; --muted:#9fb0c8; --primary:#60a5fa; }
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial;background:var(--bg);color:var(--text)}
+  header{background:var(--primary);color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center}
+  header h1{margin:0;font-size:16px}
+  .wrap{max-width:1200px;margin:18px auto;padding:0 16px}
+  .card{background:var(--card);border-radius:10px;padding:12px;box-shadow:0 6px 20px rgba(10,20,40,0.06);margin-bottom:12px}
+  input,select,button{padding:8px;border-radius:8px;border:1px solid #cbd5e1;font-size:14px}
+  button{cursor:pointer;background:var(--primary);color:#fff;border:none}
+  .row{display:flex;gap:16px;align-items:flex-start}
+  .left{width:320px}
+  .right{flex:1}
+  ul{list-style:none;padding:0;margin:0}
+  li{padding:8px;border-bottom:1px solid #f1f5f9;cursor:pointer}
+  li:hover{background:#f8fafc}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px;border-bottom:1px solid #eef2f7;text-align:left}
+  .small{font-size:13px;color:var(--muted)}
+  .hidden{display:none}
+  #chart{height:520px}
+  .top3{background:linear-gradient(90deg,#fef3c7,#fecaca);padding:4px 8px;border-radius:6px;font-weight:600}
+  .danger{color:#dc2626}
+  .nav{display:flex;gap:8px}
+  .tabbtn{background:transparent;border:1px solid rgba(255,255,255,0.08);color:#fff;padding:6px 10px;border-radius:8px;cursor:pointer}
+  .chip{display:inline-block;padding:6px 8px;border-radius:8px;background:#eef2ff;color:#0b3b83;margin-right:6px}
+  footer{padding:18px;text-align:center;color:var(--muted)}
+  .flex{display:flex;gap:8px;align-items:center}
+  .muted{color:var(--muted)}
+  .search-suggestions{max-height:220px;overflow:auto;border:1px solid #e2e8f0;border-radius:8px;background:var(--card);margin-top:6px}
+  .suggest-item{padding:8px;border-bottom:1px solid #f1f5f9;cursor:pointer}
+  .suggest-item:hover{background:#f8fafc}
+  .controls{display:flex;gap:8px;align-items:center}
+  .section-title{display:flex;justify-content:space-between;align-items:center}
+  .btn-ghost{background:transparent;border:1px solid #cbd5e1;color:var(--text);padding:6px 8px;border-radius:8px}
+  .watchlist-item{display:flex;justify-content:space-between;align-items:center;padding:6px 0}
+</style>
+</head>
+<body data-theme="light">
+
+<header>
+  <div style="display:flex;gap:12px;align-items:center">
+    <h1>Stock Trainer</h1>
+    <div class="chip">₹100,000 demo</div>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center">
+    <div class="nav">
+      <button id="tab-dashboard" class="tabbtn">Dashboard</button>
+      <button id="tab-chart" class="tabbtn">Chart</button>
+      <button id="tab-watch" class="tabbtn">Watchlist</button>
+      <button id="tab-pending" class="tabbtn">Pending</button>
+      <button id="tab-hold" class="tabbtn">Holdings</button>
+      <button id="tab-admin" class="tabbtn">Admin</button>
+    </div>
+    <div style="width:12px"></div>
+    <button id="theme-toggle" class="btn-ghost">Toggle theme</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- LOGIN CARD -->
+  <div id="card-login" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h3 style="margin:0">Login / Signup</h3>
+        <div class="small">Create multiple accounts on this device. Admin account is predefined (do not sign up as admin).</div>
+      </div>
+      <div class="small muted">Demo — virtual trading</div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:8px;max-width:640px">
+      <input id="email" placeholder="Email" style="flex:1" />
+      <input id="password" type="password" placeholder="Password" style="width:220px" />
+      <button id="btn-login">Login / Create</button>
+    </div>
+    <div id="login-msg" class="small muted" style="margin-top:8px"></div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h3 id="welcome">Dashboard</h3>
+        <div class="small" id="user-email"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="small">Balance: <b id="balance">-</b></div>
+        <button id="btn-logout" class="btn-ghost">Logout</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <div class="left">
+        <div class="card">
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="search" placeholder="Search symbol or company (e.g., RELIANCE, TCS)" style="flex:1" />
+            <button id="btn-search">Search</button>
+          </div>
+          <div id="suggestions" class="search-suggestions hidden"></div>
+        </div>
+
+        <div class="card" id="panel-portfolio">
+          <div class="section-title"><h4 style="margin:0">Portfolio</h4><div class="small muted">Holdings & market values</div></div>
+          <div class="small muted" style="margin-top:8px">Your holdings will appear here — buy stocks to add them.</div>
+          <table id="portfolio-table" style="margin-top:8px">
+            <thead><tr><th>Symbol</th><th>Qty</th><th>Avg</th><th>Price</th><th>Value</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h4 style="margin:0">Live Picks (100+ Indian symbols)</h4>
+            <div class="small muted">Click to open chart</div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input id="filterSymbols" placeholder="Filter list" style="flex:1" />
+            <button id="btn-load" class="btn-ghost">Load symbols</button>
+          </div>
+          <div style="margin-top:8px;max-height:420px;overflow:auto;border-top:1px solid #eef2f7;padding-top:8px" id="symbolsList"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h4 style="margin:0">Recent trades</h4>
+          <ul id="trade-log" style="padding-left:16px;margin-top:8px;max-height:160px;overflow:auto"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart Page -->
+  <div id="chart-page" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h3 id="selSymbol">Chart</h3>
+        <div id="selName" class="small muted"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="small muted">Live price</div>
+        <div id="livePrice" style="font-weight:700">-</div>
+      </div>
+    </div>
+
+    <div id="chart" style="margin-top:12px"></div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+      <input id="orderQty" type="number" min="1" value="1" style="width:100px" />
+      <button id="buyBtn">Buy</button>
+      <button id="sellBtn" style="background:#ef4444">Sell</button>
+      <button id="addWatchBtn" class="btn-ghost">Add to Watchlist</button>
+      <div style="margin-left:auto" id="companyInfo" class="small muted"></div>
+    </div>
+  </div>
+
+  <!-- Watchlist -->
+  <div id="watch-page" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Watchlist</h3>
+      <div class="small muted">Click symbol to view chart</div>
+    </div>
+    <div id="watchlist" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Pending orders -->
+  <div id="pending-page" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Pending Orders</h3>
+      <div class="small muted">Orders placed outside NSE hours</div>
+    </div>
+    <div id="pendingList" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Holdings / positions -->
+  <div id="holdings-page" class="card hidden">
+    <h3>Holdings</h3>
+    <div id="holdingsList" style="margin-top:8px"></div>
+  </div>
+
+  <!-- Admin -->
+  <div id="admin-page" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Admin — Leaderboard</h3>
+      <div class="small muted">Top users by profit</div>
+    </div>
+    <table id="admin-table" style="margin-top:12px">
+      <thead><tr><th>#</th><th>Email</th><th>Balance</th><th>Holdings</th><th>Total</th><th>P/L</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+</div>
+
+<footer>Made for demo — virtual trades only. Data from Finnhub (demo key). Do not use for live trading.</footer>
+
+<!-- Lightweight Charts -->
+<script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+
+<script type="module">
+/* ==================== CONFIG ==================== */
+/* You provided these previously — they're set here */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyB29xewVwNPd3TNBOvWZuIZvvKG1UKxy_w",
+  authDomain: "stocktrainer-d9e64.firebaseapp.com",
+  projectId: "stocktrainer-d9e64",
+  storageBucket: "stocktrainer-d9e64.firebasestorage.app",
+  messagingSenderId: "699145381471",
+  appId: "1:699145381471:web:bc1736154ff0e1877c9dea"
+};
+const FINNHUB_API = "c933f15065e54a7b9d8908b084d72de1";
+const ADMIN_EMAIL = "admin6@vse.com";
+const ADMIN_PASSWORD = "adminvse2k25";
+
+/* ================ FIREBASE INIT ================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore.js";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* ================ UI BINDINGS ================ */
+const cardLogin = document.getElementById('card-login');
+const dashboard = document.getElementById('dashboard');
+const chartPage = document.getElementById('chart-page');
+const watchPage = document.getElementById('watch-page');
+const pendingPage = document.getElementById('pending-page');
+const holdingsPage = document.getElementById('holdings-page');
+const adminPage = document.getElementById('admin-page');
+
+const emailIn = document.getElementById('email');
+const pwdIn = document.getElementById('password');
+const btnLogin = document.getElementById('btn-login');
+const loginMsg = document.getElementById('login-msg');
+const btnLogout = document.getElementById('btn-logout');
+
+const userEmailEl = document.getElementById('user-email');
+const balanceEl = document.getElementById('balance');
+const portfolioTableBody = document.querySelector('#portfolio-table tbody');
+const tradeLogEl = document.getElementById('trade-log');
+
+const searchIn = document.getElementById('search');
+const btnSearch = document.getElementById('btn-search');
+const suggestionsEl = document.getElementById('suggestions');
+
+const symbolsListEl = document.getElementById('symbolsList');
+const btnLoad = document.getElementById('btn-load');
+const filterSymbols = document.getElementById('filterSymbols');
+
+const selSymbolEl = document.getElementById('selSymbol');
+const selNameEl = document.getElementById('selName');
+const livePriceEl = document.getElementById('livePrice');
+const chartDiv = document.getElementById('chart');
+
+const orderQty = document.getElementById('orderQty');
+const buyBtn = document.getElementById('buyBtn');
+const sellBtn = document.getElementById('sellBtn');
+const addWatchBtn = document.getElementById('addWatchBtn');
+
+const watchlistDiv = document.getElementById('watchlist');
+const pendingListDiv = document.getElementById('pendingList');
+const holdingsListDiv = document.getElementById('holdingsList');
+const adminTableBody = document.querySelector('#admin-table tbody');
+
+const tabDashboard = document.getElementById('tab-dashboard');
+const tabChart = document.getElementById('tab-chart');
+const tabWatch = document.getElementById('tab-watch');
+const tabPending = document.getElementById('tab-pending');
+const tabHold = document.getElementById('tab-hold');
+const tabAdmin = document.getElementById('tab-admin');
+
+const themeToggle = document.getElementById('theme-toggle');
+
+/* ================ STATE ================ */
+let currentUser = null;
+let currentUserDoc = null;
+let symbolCache = []; // list of symbols
+let filteredSymbols = [];
+let chart = null;
+let candleSeries = null;
+let currentSymbol = null;
+let lastBarTime = null;
+let priceTimer = null;
+let localLastBar = null;
+
+/* ================ UTILS ================ */
+function showOnly(section){
+  cardLogin.classList.add('hidden'); dashboard.classList.add('hidden'); chartPage.classList.add('hidden');
+  watchPage.classList.add('hidden'); pendingPage.classList.add('hidden'); holdingsPage.classList.add('hidden'); adminPage.classList.add('hidden');
+  if(section) section.classList.remove('hidden');
+}
+function money(v){ return '₹'+Number(v).toLocaleString('en-IN',{maximumFractionDigits:2}); }
+function unixSec(d){ return Math.floor(d.getTime()/1000); }
+function isMarketOpen(){ // NSE 09:15 to 15:30 IST Mon-Fri
+  const now = new Date();
+  const day = now.getUTCDay(); // 0 sunday
+  if(day===0||day===6) return false;
+  // convert to IST minutes
+  const utcMinutes = now.getUTCHours()*60 + now.getUTCMinutes();
+  const istMinutes = utcMinutes + 5*60 + 30;
+  const istMinsNormalized = ((istMinutes% (24*60)) + (24*60)) % (24*60);
+  const open = 9*60 + 15, close = 15*60 + 30;
+  return istMinsNormalized >= open && istMinsNormalized <= close;
+}
+
+/* ================ FIRESTORE HELPERS ================ */
+async function ensureUserDoc(uid,email){
+  const ref = doc(db,'users',uid);
+  const snap = await getDoc(ref);
+  if(!snap.exists()){
+    const initial = { email, balance:100000, portfolio:{}, trades:[], pending:[], watchlist:[], createdAt: Date.now() };
+    await setDoc(ref, initial);
+    return initial;
+  }
+  return snap.data();
+}
+
+/* ================ AUTH ================ */
+btnLogin.onclick = async ()=>{
+  const email = emailIn.value.trim();
+  const pwd = pwdIn.value.trim();
+  if(!email||!pwd){ loginMsg.textContent='Enter email & password'; return; }
+  loginMsg.textContent='Working...';
+  try{
+    // Attempt sign-in
+    await signInWithEmailAndPassword(auth, email, pwd).then(async cred=>{
+      currentUser = cred.user;
+      currentUserDoc = await ensureUserDoc(currentUser.uid,currentUser.email);
+      loginMsg.textContent='';
+      onLogin();
+    });
+  }catch(err){
+    // If sign-in failed because user not found — create (but block admin signup)
+    if(err.code === 'auth/user-not-found'){
+      if(email === ADMIN_EMAIL && pwd !== ADMIN_PASSWORD){ loginMsg.textContent='Admin account exists — use correct password'; return; }
+      if(email === ADMIN_EMAIL && pwd === ADMIN_PASSWORD){
+        // create admin user
+        try{
+          await createUserWithEmailAndPassword(auth,email,pwd).then(async cred=>{
+            currentUser = cred.user;
+            await setDoc(doc(db,'users',currentUser.uid), { email: currentUser.email, balance:100000, portfolio:{}, trades:[], pending:[], watchlist:[], createdAt: Date.now() });
+            currentUserDoc = await ensureUserDoc(currentUser.uid,currentUser.email);
+            loginMsg.textContent='';
+            onLogin();
+          });
+        }catch(e){ loginMsg.textContent='Admin signup failed: ' + e.message; }
+      } else {
+        try{
+          await createUserWithEmailAndPassword(auth,email,pwd).then(async cred=>{
+            currentUser = cred.user;
+            currentUserDoc = await ensureUserDoc(currentUser.uid,currentUser.email);
+            loginMsg.textContent='';
+            onLogin();
+          });
+        }catch(e){ loginMsg.textContent='Signup failed: '+e.message; }
+      }
+    } else {
+      loginMsg.textContent='Auth error: ' + err.message;
+    }
+  }
+};
+
+btnLogout.onclick = async ()=>{ await signOut(auth); currentUser = null; currentUserDoc = null; showOnly(cardLogin); };
+
+/* keep auth state */
+onAuthStateChanged(auth, async user => {
+  if(user){
+    currentUser = user;
+    currentUserDoc = await ensureUserDoc(user.uid,user.email);
+    onLogin();
+  } else {
+    currentUser = null;
+    currentUserDoc = null;
+    showOnly(cardLogin);
+  }
+});
+
+async function onLogin(){
+  // show dashboard
+  userEmailEl.textContent = currentUser.email;
+  await refreshUI();
+  showOnly(dashboard);
+  // auto start executing pending orders if market opens
+  if(!executePendingInterval) executePendingInterval = setInterval(executePendingOrders, 60*1000);
+}
+
+/* ================ SYMBOL LIST / SEARCH ================ */
+
+async function fetchFinnhubSymbols(){
+  const cacheKey = 'ind_symbols_v2';
+  const cached = localStorage.getItem(cacheKey);
+  if(cached){ try{ const parsed = JSON.parse(cached); if(Array.isArray(parsed) && parsed.length>50) { symbolCache = parsed; return parsed; } }catch(e){} }
+  // Try symbol list endpoint for exchange=IN (some API keys support)
+  try{
+    const url = `https://finnhub.io/api/v1/stock/symbol?exchange=IN&token=${FINNHUB_API}`;
+    const r = await fetch(url);
+    if(r.ok){
+      const arr = await r.json();
+      const syms = arr.filter(x=>x.symbol).map(x=>x.symbol);
+      if(syms.length>80){ symbolCache = syms; localStorage.setItem(cacheKey, JSON.stringify(syms)); return syms; }
+    }
+  }catch(e){}
+  // fallback: search A..Z
+  const set = new Set();
+  const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+  for(const q of letters){
+    try{
+      const url = `https://finnhub.io/api/v1/search?q=${encodeURIComponent(q)}&token=${FINNHUB_API}`;
+      const r = await fetch(url);
+      if(!r.ok) continue;
+      const body = await r.json();
+      (body.result||[]).forEach(it=>{
+        if(it.symbol && (it.symbol.endsWith('.NS') || it.symbol.endsWith('.BO'))) set.add(it.symbol);
+        else if(it.symbol && it.description && /india/i.test(it.description)) set.add(it.symbol + '.NS');
+      });
+    }catch(e){}
+    if(set.size>=300) break;
+    await new Promise(r=>setTimeout(r,200));
+  }
+  const arr = Array.from(set).slice(0,300);
+  symbolCache = arr;
+  localStorage.setItem(cacheKey, JSON.stringify(arr));
+  return arr;
+}
+
+async function renderSymbolsList(){
+  symbolsListEl.innerHTML = '<div class="small muted">Loading symbols…</div>';
+  try{
+    const list = await fetchFinnhubSymbols();
+    filteredSymbols = list;
+    renderSymbolsUI(list);
+  }catch(e){
+    symbolsListEl.innerHTML = '<div class="small muted">Failed to load symbols</div>';
+  }
+}
+function renderSymbolsUI(list){
+  symbolsListEl.innerHTML = '';
+  list.slice(0,200).forEach(sym=>{
+    const el = document.createElement('div');
+    el.textContent = sym;
+    el.style.padding = '8px 4px';
+    el.style.borderBottom = '1px solid #f1f5f9';
+    el.style.cursor = 'pointer';
+    el.onclick = ()=> openChartFor(sym);
+    symbolsListEl.appendChild(el);
+  });
+}
+
+btnLoad.onclick = renderSymbolsList;
+filterSymbols.oninput = ()=> {
+  const q = filterSymbols.value.trim().toUpperCase();
+  if(!q){ renderSymbolsUI(filteredSymbols); return; }
+  const f = filteredSymbols.filter(s=>s.includes(q) || s.replace('.NS','').includes(q)).slice(0,200);
+  renderSymbolsUI(f);
+};
+
+/* search suggestions */
+searchIn.addEventListener('input', async (ev)=>{
+  const q = ev.target.value.trim();
+  if(!q){ suggestionsEl.classList.add('hidden'); return; }
+  try{
+    const url = `https://finnhub.io/api/v1/search?q=${encodeURIComponent(q)}&token=${FINNHUB_API}`;
+    const r = await fetch(url);
+    if(!r.ok) throw new Error('search failed');
+    const data = await r.json();
+    suggestionsEl.innerHTML = '';
+    (data.result||[]).slice(0,8).forEach(r=>{
+      const d = document.createElement('div');
+      d.className = 'suggest-item';
+      d.textContent = `${r.symbol} — ${r.description || ''}`;
+      d.onclick = ()=> { searchIn.value = r.symbol; openChartFor(r.symbol); suggestionsEl.classList.add('hidden'); };
+      suggestionsEl.appendChild(d);
+    });
+    suggestionsEl.classList.remove('hidden');
+  }catch(e){ suggestionsEl.classList.add('hidden'); }
+});
+
+btnSearch.addEventListener('click', ()=>{
+  const q = searchIn.value.trim();
+  if(!q) return alert('Type symbol or name');
+  // if looks like symbol
+  if(/\./.test(q) || /^[A-Z0-9]+$/.test(q)) openChartFor(q);
+  else {
+    // trigger search by API
+    searchIn.dispatchEvent(new Event('input'));
+  }
+});
+
+/* ================ CHART (Lightweight + Finnhub candles) ================ */
+
+function createChartIfNeeded(){
+  if(chart) return;
+  chart = LightweightCharts.createChart(chartDiv, {
+    width: chartDiv.clientWidth,
+    height: 520,
+    layout: { backgroundColor: getComputedStyle(document.body).getPropertyValue('--bg'), textColor: getComputedStyle(document.body).getPropertyValue('--text') },
+    grid: { vertLines: {color:'#f1f5f9'}, horzLines:{color:'#f1f5f9'} },
+    rightPriceScale: { borderColor: '#eee' },
+    timeScale: { timeVisible: true, secondsVisible: false }
+  });
+  candleSeries = chart.addCandlestickSeries();
+  window.addEventListener('resize', ()=> chart.applyOptions({ width: chartDiv.clientWidth }) );
+}
+
+async function fetchCandles(symbol, resolution='1', from, to){
+  const url = `https://finnhub.io/api/v1/stock/candle?symbol=${encodeURIComponent(symbol)}&resolution=${resolution}&from=${from}&to=${to}&token=${FINNHUB_API}`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('candles fetch failed');
+  return r.json();
+}
+
+async function openChartFor(rawSymbol){
+  // normalize symbol: if no suffix, prefer .NS
+  let symbol = rawSymbol;
+  if(!symbol.includes('.')) symbol = symbol + '.NS';
+  currentSymbol = symbol;
+  selSymbolEl.textContent = symbol;
+  selNameEl.textContent = '';
+  // company info
+  try{
+    const prof = await fetch(`https://finnhub.io/api/v1/stock/profile2?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API}`).then(r=>r.json());
+    if(prof && prof.name) selNameEl.textContent = `${prof.name} — ${prof.exchange || prof.ticker || ''}`;
+    let info = '';
+    if(prof && prof.marketCapitalization) info += `MktCap: ${Math.round(prof.marketCapitalization)} `;
+    if(prof && prof.finnhubIndustry) info += `| ${prof.finnhubIndustry}`;
+    document.getElementById('companyInfo').textContent = info;
+  }catch(e){}
+  createChartIfNeeded();
+  chartDiv.scrollIntoView({behavior:'smooth'});
+  showOnly(chartPage);
+  selNameEl.textContent = 'Loading candles...';
+  // fetch last ~5 days minutes
+  const to = unixSec(new Date());
+  const from = to - 60*60*24*5;
+  try{
+    const raw = await fetchCandles(symbol,'1',from,to);
+    if(!raw || raw.s !== 'ok' || !raw.t || raw.t.length===0){
+      selNameEl.textContent = 'No intraday data for this symbol.';
+      candleSeries.setData([]);
+      return;
+    }
+    const bars = raw.t.map((t,i)=>({time: raw.t[i], open: raw.o[i], high: raw.h[i], low: raw.l[i], close: raw.c[i]}));
+    candleSeries.setData(bars);
+    lastBarTime = bars[bars.length-1].time;
+    // set local last bar
+    localLastBar = {...bars[bars.length-1]};
+    selNameEl.textContent = (document.getElementById('companyInfo').textContent || '') + '  — Showing latest candles';
+    // start price timer
+    if(priceTimer) clearInterval(priceTimer);
+    await updateLivePriceAndBar(); // immediate
+    priceTimer = setInterval(updateLivePriceAndBar, 1000);
+  }catch(e){
+    selNameEl.textContent = 'Failed to load candles: ' + e.message;
+    candleSeries.setData([]);
+  }
+}
+
+/* update live price + update last candle */
+async function updateLivePriceAndBar(){
+  if(!currentSymbol) return;
+  try{
+    const q = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(currentSymbol)}&token=${FINNHUB_API}`).then(r=>r.json());
+    const price = q.c || 0;
+    if(!price) { livePriceEl.textContent = '-'; return; }
+    livePriceEl.textContent = money(price);
+    // minute-based minuteSec
+    const now = new Date();
+    const minuteSec = Math.floor(now.getTime()/1000/60)*60;
+    if(!lastBarTime) { lastBarTime = minuteSec; }
+    if(minuteSec > lastBarTime){
+      // new minute -> append bar with open=prev close
+      const prevClose = localLastBar ? localLastBar.close : price;
+      const newBar = { time: minuteSec, open: prevClose, high: price, low: price, close: price };
+      candleSeries.update(newBar);
+      localLastBar = {...newBar};
+      lastBarTime = minuteSec;
+    } else {
+      // same minute -> update high/low/close
+      if(!localLastBar) localLastBar = { time: minuteSec, open: price, high: price, low: price, close: price};
+      localLastBar.high = Math.max(localLastBar.high, price);
+      localLastBar.low = Math.min(localLastBar.low, price);
+      localLastBar.close = price;
+      candleSeries.update({ time: localLastBar.time, open: localLastBar.open, high: localLastBar.high, low: localLastBar.low, close: localLastBar.close });
+    }
+    // Also update portfolio valuations live
+    await refreshUIPricesOnly();
+  }catch(e){
+    console.warn('live update failed', e);
+  }
+}
+
+/* ================ TRADING (buy/sell/pending) ================ */
+
+async function buy(symbol, qty){
+  if(!currentUser) return alert('Login first');
+  qty = Number(qty);
+  if(!qty || qty<=0) return alert('invalid qty');
+  const priceData = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API}`).then(r=>r.json());
+  const price = priceData.c || 0;
+  if(!price) return alert('Price not available');
+  const userRef = doc(db,'users',currentUser.uid);
+  const snap = await getDoc(userRef); const user = snap.data();
+  const portfolio = user.portfolio || {};
+  const trades = user.trades || [];
+  const pending = user.pending || [];
+
+  // If market open — execute immediately
+  if(isMarketOpen()){
+    const cost = price*qty;
+    if(user.balance < cost) return alert('Insufficient balance');
+    if(!portfolio[symbol]) portfolio[symbol] = { quantity: qty, avgPrice: price };
+    else {
+      const prev = portfolio[symbol];
+      const newQty = prev.quantity + qty;
+      const newAvg = ((prev.avgPrice*prev.quantity) + (price*qty)) / newQty;
+      portfolio[symbol] = { quantity: newQty, avgPrice: newAvg };
+    }
+    const newBalance = user.balance - cost;
+    trades.push({ type:'buy', symbol, qty, price, time: Date.now(), status:'executed' });
+    await updateDoc(userRef, { balance: newBalance, portfolio, trades });
+    alert(`Bought ${qty} ${symbol} @ ${money(price)}`);
+  } else {
+    // market closed -> create pending order
+    pending.push({ type:'buy', symbol, qty, time: Date.now(), status:'pending' });
+    await updateDoc(userRef, { pending });
+    alert('Market closed: order saved as pending');
+  }
+  await refreshUI();
+}
+
+async function sell(symbol, qty){
+  if(!currentUser) return alert('Login first'); qty = Number(qty);
+  if(!qty || qty<=0) return alert('invalid qty');
+  const userRef = doc(db,'users',currentUser.uid); const snap = await getDoc(userRef); const user = snap.data();
+  const portfolio = user.portfolio || {};
+  const holding = portfolio[symbol];
+  if(!holding || holding.quantity < qty) return alert('Not enough shares');
+  const trades = user.trades || [];
+  const pending = user.pending || [];
+
+  if(isMarketOpen()){
+    const priceData = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${FINNHUB_API}`).then(r=>r.json());
+    const price = priceData.c || 0;
+    const proceeds = price*qty;
+    const newQty = holding.quantity - qty;
+    if(newQty <= 0) delete portfolio[symbol]; else portfolio[symbol].quantity = newQty;
+    const newBalance = (user.balance || 0) + proceeds;
+    trades.push({ type:'sell', symbol, qty, price, time: Date.now(), status:'executed' });
+    await updateDoc(userRef, { balance: newBalance, portfolio, trades });
+    alert(`Sold ${qty} ${symbol} @ ${money(price)}`);
+  } else {
+    pending.push({ type:'sell', symbol, qty, time: Date.now(), status:'pending' });
+    await updateDoc(userRef, { pending });
+    alert('Market closed: sell saved as pending');
+  }
+  await refreshUI();
+}
+
+/* Execute pending orders when market open */
+let executePendingInterval = null;
+async function executePendingOrders(){
+  if(!currentUser) return;
+  if(!isMarketOpen()) return;
+  const ref = doc(db,'users',currentUser.uid);
+  const snap = await getDoc(ref);
+  const user = snap.data();
+  if(!user || !user.pending || user.pending.length === 0) return;
+  let pending = user.pending.slice();
+  const portfolio = user.portfolio || {};
+  let balance = user.balance || 0;
+  const trades = user.trades || [];
+
+  for(const ord of pending){
+    if(ord.status !== 'pending') continue;
+    const priceData = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(ord.symbol)}&token=${FINNHUB_API}`).then(r=>r.json());
+    const price = priceData.c || 0;
+    if(ord.type === 'buy'){
+      const cost = price * ord.qty;
+      if(balance >= cost){
+        // execute
+        if(!portfolio[ord.symbol]) portfolio[ord.symbol] = { quantity: ord.qty, avgPrice: price };
+        else {
+          const prev = portfolio[ord.symbol];
+          const newQty = prev.quantity + ord.qty;
+          const avg = ((prev.avgPrice*prev.quantity) + (price*ord.qty))/newQty;
+          portfolio[ord.symbol] = { quantity: newQty, avgPrice: avg };
+        }
+        balance -= cost;
+        ord.status = 'executed';
+        ord.price = price;
+        ord.execTime = Date.now();
+        trades.push({ type:'buy', symbol: ord.symbol, qty: ord.qty, price, time: Date.now(), status:'executed' });
+      } else {
+        // insufficient funds: leave as pending
+      }
+    } else if(ord.type === 'sell'){
+      const holding = portfolio[ord.symbol];
+      if(holding && holding.quantity >= ord.qty){
+        holding.quantity -= ord.qty;
+        if(holding.quantity <= 0) delete portfolio[ord.symbol];
+        const proceeds = price * ord.qty;
+        balance += proceeds;
+        ord.status = 'executed';
+        ord.price = price;
+        ord.execTime = Date.now();
+        trades.push({ type:'sell', symbol: ord.symbol, qty: ord.qty, price, time: Date.now(), status:'executed' });
+      } else {
+        // insufficient shares: leave pending
+      }
+    }
+  }
+  // filter out executed pending items
+  pending = pending.filter(p => p.status === 'pending');
+  await updateDoc(ref, { balance, portfolio, trades, pending });
+  await refreshUI();
+}
+
+/* ================ WATCHLIST ================ */
+async function addToWatch(symbol){
+  if(!currentUser) return alert('Login needed');
+  const ref = doc(db,'users',currentUser.uid);
+  const snap = await getDoc(ref);
+  const user = snap.data();
+  const watchlist = user.watchlist || [];
+  if(!watchlist.includes(symbol)) watchlist.push(symbol);
+  await updateDoc(ref, { watchlist });
+  await refreshUI();
+}
+
+/* ================ UI REFRESH ================ */
+async function refreshUI(){
+  if(!currentUser) return;
+  const ref = doc(db,'users',currentUser.uid);
+  const snap = await getDoc(ref);
+  currentUserDoc = snap.data();
+  userEmailEl.textContent = currentUser.email;
+  balanceEl.textContent = money(currentUserDoc.balance || 0);
+
+  // portfolio
+  portfolioTableBody.innerHTML = '';
+  const portfolio = currentUserDoc.portfolio || {};
+  const syms = Object.keys(portfolio);
+  if(syms.length === 0){
+    portfolioTableBody.innerHTML = '<tr><td colspan="6" class="small muted">No holdings yet</td></tr>';
+  } else {
+    const prices = await Promise.all(syms.map(s => fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${FINNHUB_API}`).then(r=>r.json()).catch(()=>({c:0}))));
+    syms.forEach((sym, idx)=>{
+      const holding = portfolio[sym];
+      const curr = prices[idx].c || 0;
+      const val = (holding.quantity||0) * curr;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td style="cursor:pointer;color:#0b61ff">${sym}</td><td>${holding.quantity}</td><td>${money(holding.avgPrice||0)}</td><td>${curr?money(curr):'-'}</td><td>${curr?money(val):'-'}</td><td><button data-sym="${sym}" class="sell-pos btn-ghost">Sell</button></td>`;
+      tr.querySelector('td').onclick = ()=> openChartFor(sym);
+      portfolioTableBody.appendChild(tr);
+    });
+    document.querySelectorAll('.sell-pos').forEach(b=>{
+      b.onclick = async (ev)=> {
+        const s = b.getAttribute('data-sym');
+        const q = prompt('Quantity to sell','1');
+        if(!q) return;
+        await sell(s, Number(q));
+      };
+    });
+  }
+
+  // trades
+  tradeLogEl.innerHTML = '';
+  const trades = (currentUserDoc.trades || []).slice().reverse().slice(0,50);
+  trades.forEach(t=>{
+    const li = document.createElement('li');
+    li.className = 'small';
+    li.textContent = `[${new Date(t.time).toLocaleString()}] ${t.type.toUpperCase()} ${t.symbol} x ${t.qty} @ ${money(t.price)} (${t.status||'executed'})`;
+    tradeLogEl.appendChild(li);
+  });
+
+  // watchlist
+  renderWatchlist();
+
+  // pending orders
+  renderPending();
+
+  // holdings page
+  renderHoldings();
+
+  // admin visibility
+  if(currentUser.email === ADMIN_EMAIL){
+    document.getElementById('tab-admin').style.display = 'inline-block';
+  } else {
+    document.getElementById('tab-admin').style.display = 'none';
+  }
+}
+
+/* price-only refresh to update portfolio valuation without writing to db */
+async function refreshUIPricesOnly(){
+  if(!currentUserDoc) return;
+  const portfolio = currentUserDoc.portfolio || {};
+  const syms = Object.keys(portfolio);
+  if(syms.length === 0) return;
+  const pricePromises = await Promise.all(syms.map(s => fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${FINNHUB_API}`).then(r=>r.json()).catch(()=>({c:0}))));
+  // update displayed portfolio table values without fetching DB again
+  const rows = portfolioTableBody.querySelectorAll('tr');
+  rows.forEach((tr, idx)=>{
+    const sym = tr.querySelector('td').textContent;
+    const price = pricePromises[idx] ? (pricePromises[idx].c || 0) : 0;
+    const holding = portfolio[sym];
+    if(price){
+      tr.children[3].textContent = money(price);
+      tr.children[4].textContent = money(price * holding.quantity);
+    }
+  });
+}
+
+/* ================ RENDER WATCHLIST / PENDING / HOLDINGS ================ */
+async function renderWatchlist(){
+  if(!currentUserDoc) return;
+  const watch = currentUserDoc.watchlist || [];
+  watchlistDiv.innerHTML = '';
+  if(watch.length === 0) watchlistDiv.innerHTML = '<div class="small muted">No watchlist yet</div>';
+  else {
+    await Promise.all(watch.map(async s => {
+      const quote = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${FINNHUB_API}`).then(r=>r.json()).catch(()=>({c:0}));
+      const div = document.createElement('div'); div.className='watchlist-item';
+      div.innerHTML = `<div style="cursor:pointer;color:#0b61ff">${s}</div><div>${quote.c?money(quote.c):'-'}</div>`;
+      div.firstChild.onclick = ()=> openChartFor(s);
+      watchlistDiv.appendChild(div);
+    }));
+  }
+}
+
+function renderPending(){
+  if(!currentUserDoc) return;
+  const pending = currentUserDoc.pending || [];
+  pendingListDiv.innerHTML = '';
+  if(pending.length===0) pendingListDiv.innerHTML = '<div class="small muted">No pending orders</div>';
+  else {
+    pending.forEach(p=>{
+      const d = document.createElement('div');
+      d.className='small';
+      d.style.padding='6px 0';
+      d.textContent = `${p.type.toUpperCase()} ${p.symbol} x ${p.qty} — placed ${new Date(p.time).toLocaleString()} (status: ${p.status||'pending'})`;
+      pendingListDiv.appendChild(d);
+    });
+  }
+}
+
+function renderHoldings(){
+  if(!currentUserDoc) return;
+  const portfolio = currentUserDoc.portfolio || {};
+  const keys = Object.keys(portfolio);
+  holdingsListDiv.innerHTML = '';
+  if(keys.length === 0) holdingsListDiv.innerHTML = '<div class="small muted">No holdings</div>';
+  else {
+    keys.forEach(k=>{
+      const h = portfolio[k];
+      const div = document.createElement('div');
+      div.className = 'small';
+      div.style.padding = '6px 0';
+      div.innerHTML = `<b style="color:#0b61ff;cursor:pointer">${k}</b> — ${h.quantity} @ avg ${money(h.avgPrice)}`;
+      div.firstChild.onclick = ()=> openChartFor(k);
+      holdingsListDiv.appendChild(div);
+    });
+  }
+}
+
+/* ================ ADMIN: leaderboard ================ */
+async function renderAdmin(){
+  // get all users
+  adminTableBody.innerHTML = '<tr><td colspan="6" class="small muted">Loading...</td></tr>';
+  try{
+    const snaps = await getDocs(collection(db,'users'));
+    const rows = [];
+    for(const d of snaps.docs){
+      const u = d.data();
+      let holdingsVal = 0;
+      for(const s in (u.portfolio||{})){
+        const h = u.portfolio[s];
+        const price = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(s)}&token=${FINNHUB_API}`).then(r=>r.json()).catch(()=>({c:0}));
+        holdingsVal += (h.quantity||0) * (price.c || 0);
+      }
+      const total = (u.balance||0) + holdingsVal;
+      const profit = total - 100000;
+      rows.push({ email: u.email, balance: u.balance||0, holdingsVal, total, profit });
+    }
+    rows.sort((a,b)=>b.profit - a.profit);
+    adminTableBody.innerHTML = '';
+    rows.forEach((r,i)=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${i+1}</td><td>${r.email}</td><td>${money(r.balance)}</td><td>${money(r.holdingsVal)}</td><td>${money(r.total)}</td><td class="${r.profit>=0?'':'danger'}">${money(r.profit)}</td>`;
+      if(i<3) tr.style.background = (i===0? 'linear-gradient(90deg,#fef3c7,#fef7c3)' : 'linear-gradient(90deg,#eef2ff,#eefbff)');
+      adminTableBody.appendChild(tr);
+    });
+  }catch(e){
+    adminTableBody.innerHTML = '<tr><td colspan="6" class="small muted">Failed to load</td></tr>';
+  }
+}
+
+/* ================ BUTTONS & NAV ================ */
+tabDashboard.onclick = ()=> { showOnly(dashboard); refreshUI(); };
+tabChart.onclick = ()=> { if(currentSymbol) showOnly(chartPage); else alert('Open a symbol from the list to view chart.'); };
+tabWatch.onclick = ()=> { showOnly(watchPage); renderWatchlist(); };
+tabPending.onclick = ()=> { showOnly(pendingPage); renderPending(); };
+tabHold.onclick = ()=> { showOnly(holdingsPage); renderHoldings(); };
+tabAdmin.onclick = async ()=> { if(currentUser && currentUser.email===ADMIN_EMAIL){ showOnly(adminPage); adminEmailLabel.textContent = currentUser.email; await renderAdmin(); } else alert('Admin only'); };
+
+themeToggle.onclick = ()=> {
+  const root = document.body;
+  const current = root.getAttribute('data-theme') || 'light';
+  root.setAttribute('data-theme', current === 'light' ? 'dark' : 'light');
+};
+
+/* Chart controls */
+buyBtn.onclick = async ()=> {
+  if(!currentSymbol) return alert('Select a symbol');
+  await buy(currentSymbol, Number(orderQty.value));
+};
+sellBtn.onclick = async ()=> {
+  if(!currentSymbol) return alert('Select a symbol');
+  await sell(currentSymbol, Number(orderQty.value));
+};
+addWatchBtn.onclick = async ()=> {
+  if(!currentSymbol) return alert('Select a symbol');
+  await addToWatch(currentSymbol);
+  alert('Added to watchlist');
+  await refreshUI();
+};
+
+document.getElementById('btn-search').onclick = ()=> btnSearch.click();
+document.getElementById('btn-search').addEventListener('click', ()=> {
+  const q = searchIn.value.trim();
+});
+
+/* open chart actions */
+async function openChartFor(sym){
+  await openChartForAsync(sym);
+}
+async function openChartForAsync(sym){
+  // reuse the function declared earlier
+  await openChartForLegacy(sym);
+}
+
+// wrapper around earlier implementation to avoid name conflict
+async function openChartForLegacy(rawSym){
+  try{ await openChartForInternal(rawSym); }catch(e){ console.error(e); alert('Chart error: '+e.message); }
+}
+
+async function openChartForInternal(rawSymbol){
+  // normalize
+  let sym = rawSymbol;
+  if(!sym.includes('.')) sym = sym + '.NS';
+  await openChartFor(sym); // function declared above — uses Lightweight chart
+}
+
+/* ================ PENDING EXECUTION LOOP ================ */
+// we started interval earlier, ensure only one
+if(!executePendingInterval) executePendingInterval = setInterval(async ()=> {
+  if(currentUser) await executePendingOrders();
+}, 60*1000);
+
+/* ================ INITIAL LOAD ================ */
+renderSymbolsList = renderSymbolsList || renderSymbolsList; // avoid linter
+// auto-load some symbols on start (non-blocking)
+fetchFinnhubSymbols().then(list => {
+  filteredSymbols = list;
+  renderSymbolsUI(list);
+}).catch(()=>{ /* ignore */ });
+
+/* Helper: small alias to openChartFor from different place */
+async function openChartFor(sym){ await openChartForLegacy(sym); }
+
+/* ================ END ================= */
+</script>
+</body>
+</html>
